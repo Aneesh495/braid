@@ -13,20 +13,21 @@ class TestBraidIntegration(unittest.TestCase):
     def setUpClass(cls):
         cls.repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
         cls.cli_path = os.path.join(cls.repo_root, "tools", "braid_cli.py")
-        cls.lib_path = os.path.join(cls.repo_root, "bin", "libbraid_fast.dylib")
+        suffix = "dylib" if sys.platform == "darwin" else "so"
+        cls.lib_path = os.path.join(cls.repo_root, "bin", f"libbraid_fast.{suffix}")
 
     def test_c_fastpath_library(self):
         """Verify C fastpath dynamic library loads and computes symplectic products."""
-        if os.path.exists(self.lib_path):
-            lib = ctypes.CDLL(self.lib_path)
-            # fast_tableau_create
-            lib.fast_tableau_create.argtypes = [ctypes.c_size_t]
-            lib.fast_tableau_create.restype = ctypes.c_void_p
-            lib.fast_tableau_free.argtypes = [ctypes.c_void_p]
+        lib = ctypes.CDLL(self.lib_path)
+        # fast_tableau_create
+        lib.fast_tableau_create.argtypes = [ctypes.c_size_t]
+        lib.fast_tableau_create.restype = ctypes.c_void_p
+        lib.fast_tableau_free.argtypes = [ctypes.c_void_p]
 
-            tab = lib.fast_tableau_create(5)
-            self.assertIsNotNone(tab)
-            lib.fast_tableau_free(tab)
+        tab = lib.fast_tableau_create(5)
+        self.assertIsNotNone(tab)
+        lib.fast_tableau_free(tab)
+
 
     def test_cli_compile_bell(self):
         """Verify QASM compilation of Bell state."""
