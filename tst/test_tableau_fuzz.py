@@ -6,12 +6,14 @@ Tests symplectic orthogonality invariants and projective measurement idempotency
 
 import unittest
 import os
+import sys
 import ctypes
 import random
 
 def load_c_lib():
     repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-    lib_path = os.path.join(repo_root, "bin", "libbraid_fast.dylib")
+    suffix = "dylib" if sys.platform == "darwin" else "so"
+    lib_path = os.path.join(repo_root, "bin", f"libbraid_fast.{suffix}")
     if not os.path.exists(lib_path):
         return None
     lib = ctypes.CDLL(lib_path)
@@ -46,7 +48,7 @@ class TestTableauFuzz(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.lib = load_c_lib()
-        assert cls.lib is not None, "Failed to load libbraid_fast.dylib"
+        assert cls.lib is not None, "Failed to load the libbraid_fast shared library"
 
     def test_random_clifford_invariants(self):
         """
