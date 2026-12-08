@@ -153,6 +153,10 @@ def cmd_distill(args, repo_root):
 
 def cmd_export(args, repo_root):
     code_name = args.code.lower()
+    if code_name in ("surface", "toric") and args.distance <= 0:
+        print("[!] Distance must be positive for surface and toric profiles.", file=sys.stderr)
+        return 2
+
     print(f"[*] Exporting code profile for '{code_name}' to {args.output}")
     if code_name == "steane":
         data = {"code": "steane", "nqubits": 7, "k": 1, "d": 3}
@@ -204,7 +208,10 @@ def main():
 
     # export
     p_exp = subparsers.add_parser("export", help="Export quantum code specification to JSON")
-    p_exp.add_argument("--code", default="steane", help="Code family: steane, surface, toric, reedmuller")
+    p_exp.add_argument(
+        "--code", type=str.lower, choices=("steane", "surface", "toric", "reedmuller"),
+        default="steane", help="Code family to export",
+    )
     p_exp.add_argument("-d", "--distance", default=3, type=int, help="Code distance")
     p_exp.add_argument("-o", "--output", required=True, help="Output JSON path")
 
