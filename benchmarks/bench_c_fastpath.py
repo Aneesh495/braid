@@ -9,9 +9,13 @@ import os
 import sys
 import time
 
-def load_c_fastpath():
+def fastpath_library_path():
     repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-    lib_path = os.path.join(repo_root, "bin", "libbraid_fast.dylib")
+    extension = "dylib" if sys.platform == "darwin" else "so"
+    return os.path.join(repo_root, "bin", f"libbraid_fast.{extension}")
+
+def load_c_fastpath():
+    lib_path = fastpath_library_path()
     if not os.path.exists(lib_path):
         return None
     lib = ctypes.CDLL(lib_path)
@@ -66,7 +70,7 @@ def run_c_benchmark(lib, num_qubits, num_gates):
 def main():
     lib = load_c_fastpath()
     if not lib:
-        print("ERROR: bin/libbraid_fast.dylib not found. Run make first.")
+        print(f"ERROR: {fastpath_library_path()} not found. Run make first.", file=sys.stderr)
         sys.exit(1)
 
     print("\n=================================================================")
