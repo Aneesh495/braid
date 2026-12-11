@@ -15,13 +15,18 @@ def run_gap_eval(gap_code, repo_root):
         'Read("init.g"); Read("read.g"); '
         + gap_code + ' quit;\n'
     )
-    res = subprocess.run(
-        ["gap", "-b", "-q"],
-        input=full_gap_script,
-        cwd=repo_root,
-        capture_output=True,
-        text=True
-    )
+    try:
+        res = subprocess.run(
+            ["gap", "-b", "-q"],
+            input=full_gap_script,
+            cwd=repo_root,
+            capture_output=True,
+            text=True
+        )
+    except FileNotFoundError as exc:
+        if exc.filename != "gap":
+            raise
+        return "", "Install GAP 4.16+ and make sure 'gap' is on PATH.", 127
     return res.stdout, res.stderr, res.returncode
 
 def cmd_compile(args, repo_root):
