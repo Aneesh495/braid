@@ -27,8 +27,8 @@ all: check-style $(FAST_TARGET)
 $(BIN_DIR):
 	mkdir -p $(BIN_DIR)
 
-$(FAST_TARGET): $(SRC_DIR)/fast_tableau.c $(SRC_DIR)/fast_matching.c | $(BIN_DIR)
-	$(CC) $(CFLAGS) $(FAST_LDFLAGS) -o $@ $^
+$(FAST_TARGET): $(SRC_DIR)/fast_tableau.c $(SRC_DIR)/fast_matching.c $(SRC_DIR)/fast_tableau.h | $(BIN_DIR)
+	$(CC) $(CFLAGS) $(FAST_LDFLAGS) -o $@ $(filter %.c,$^)
 
 test: check-style $(FAST_TARGET)
 	@echo "Running GAP test suite..."
