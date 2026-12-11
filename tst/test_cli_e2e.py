@@ -27,6 +27,18 @@ class TestBraidCLIE2E(unittest.TestCase):
         self.assertEqual(res.returncode, 0)
         self.assertIn("Fault-Tolerant Quantum Compilation", res.stdout)
 
+    def test_gap_required_command_explains_missing_runtime(self):
+        with tempfile.TemporaryDirectory() as empty_path:
+            env = os.environ.copy()
+            env["PATH"] = empty_path
+            res = subprocess.run(
+                [sys.executable, self.cli_path, "compile", "-i", "examples/bell_state.qasm"],
+                cwd=self.repo_root, capture_output=True, text=True, env=env,
+            )
+        self.assertEqual(res.returncode, 127, res.stderr)
+        self.assertIn("Install GAP 4.16+ and make sure 'gap' is on PATH", res.stderr)
+        self.assertNotIn("Traceback", res.stderr)
+
     def test_cli_compile(self):
         res = self.run_cli(["compile", "-i", "examples/bell_state.qasm"])
         self.assertEqual(res.returncode, 0)
