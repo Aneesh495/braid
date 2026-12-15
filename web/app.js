@@ -31,8 +31,11 @@ class SurfaceLatticeViewer {
   setupEvents() {
     this.canvas.addEventListener('click', (e) => {
       const rect = this.canvas.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
+      const {clientLeft, clientTop, clientWidth, clientHeight} = this.canvas;
+      if (!clientWidth || !clientHeight) return;
+      // The responsive layout scales the canvas, but drawing uses its intrinsic pixels.
+      const x = (e.clientX - rect.left - clientLeft) * this.width / clientWidth;
+      const y = (e.clientY - rect.top - clientTop) * this.height / clientHeight;
 
       const hit = this.getQubitAt(x, y);
       if (hit !== null) {
