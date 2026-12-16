@@ -179,6 +179,16 @@ def cmd_export(args, repo_root):
     print(f"[+] Exported to {args.output}")
     return 0
 
+def probability(value):
+    try:
+        parsed = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("expected a probability between 0 and 1") from exc
+    if not 0 <= parsed <= 1:
+        raise argparse.ArgumentTypeError("expected a probability between 0 and 1")
+    return parsed
+
+
 def main():
     repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
     parser = argparse.ArgumentParser(
@@ -199,7 +209,7 @@ def main():
     p_dec = subparsers.add_parser("decode", help="Run quantum syndrome decoder")
     p_dec.add_argument("--code", default="steane", help="Code family: steane, surface, shor, qldpc")
     p_dec.add_argument("-d", "--distance", default=3, type=int, help="Code distance")
-    p_dec.add_argument("-p", "--error-rate", default=0.01, type=float, help="Physical error rate")
+    p_dec.add_argument("-p", "--error-rate", default=0.01, type=probability, help="Physical error rate")
     p_dec.add_argument("-s", "--shots", default=100, type=int, help="Number of shots")
 
     # threshold
@@ -209,7 +219,7 @@ def main():
 
     # distill
     p_dist = subparsers.add_parser("distill", help="Magic state factory distillation simulation")
-    p_dist.add_argument("-e", "--input-error", default=0.01, type=float, help="Raw input error rate")
+    p_dist.add_argument("-e", "--input-error", default=0.01, type=probability, help="Raw input error rate")
 
     # export
     p_exp = subparsers.add_parser("export", help="Export quantum code specification to JSON")
