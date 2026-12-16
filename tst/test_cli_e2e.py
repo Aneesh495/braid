@@ -10,6 +10,11 @@ import os
 import sys
 import tempfile
 import json
+import contextlib
+import io
+from unittest.mock import patch
+
+from tools import braid_cli
 
 class TestBraidCLIE2E(unittest.TestCase):
     @classmethod
@@ -38,6 +43,23 @@ class TestBraidCLIE2E(unittest.TestCase):
         self.assertEqual(res.returncode, 127, res.stderr)
         self.assertIn("Install GAP 4.16+ and make sure 'gap' is on PATH", res.stderr)
         self.assertNotIn("Traceback", res.stderr)
+
+    def test_probability_arguments_reject_nonfinite_and_out_of_range_values(self):
+        for command, flag in (("decode", "--error-rate"), ("distill", "--input-error")):
+            for value in ("nan", "inf", "-inf", "-0.01", "1.01"):
+                with self.subTest(command=command, value=value):
+                    argv = ["braid", command, f"{flag}={value}"]
+                    errors = io.StringIO()
+                    with (
+                        patch.object(sys, "argv", argv),
+                        patch.object(braid_cli, "run_gap_eval", side_effect=AssertionError("invalid input reached GAP")),
+                        contextlib.redirect_stderr(errors),
+                        contextlib.redirect_stdout(io.StringIO()),
+                    ):
+                        with self.assertRaises(SystemExit) as raised:
+                            braid_cli.main()
+                    self.assertEqual(raised.exception.code, 2)
+                    self.assertIn("probability between 0 and 1", errors.getvalue())
 
     def test_cli_compile(self):
         res = self.run_cli(["compile", "-i", "examples/bell_state.qasm"])
