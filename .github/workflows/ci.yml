@@ -31,6 +31,9 @@ jobs:
       - name: Compile C Fastpath Acceleration Library
         run: make all
 
+      - name: Verify the complete GAP test summary
+        run: python3 tools/run_tests.py
+
       - name: Run Python Integration and Fuzz Tests
         run: python3 -m unittest discover -s tst -p "test_*.py"
 
