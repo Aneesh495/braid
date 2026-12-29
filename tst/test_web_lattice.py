@@ -50,6 +50,28 @@ document.addEventListener('DOMContentLoaded', () => {
       reset.click();
       require(defects.textContent === '0', 'reset did not clear the node');
     }
+    const editor = document.getElementById('qasm-editor');
+    const output = document.getElementById('qasm-output');
+    const run = document.getElementById('btn-run-qasm');
+    const inspect = (body) => {
+      editor.value = 'OPENQASM 2.0; include "qelib1.inc"; qreg q[2]; ' + body;
+      run.click();
+      return output.textContent;
+    };
+    const zero = inspect('');
+    require(zero.includes('+ZI') && zero.includes('+IZ') && !zero.includes('+XX'),
+      'empty circuit reported a fabricated Bell state');
+    const bell = inspect('h q[0]; cx q[0], q[1];');
+    require(bell.includes('+XX') && bell.includes('+ZZ'), 'Bell circuit generators wrong');
+    const phase = inspect('h q[0]; s q[0];');
+    require(phase.includes('+YI') && phase.includes('+IZ'), 'phase gate ignored');
+    require(inspect('t q[0];').startsWith('Unsupported or invalid:'),
+      'unsupported gate returned fake stabilizers');
+    require(inspect('cx q[0], q[2];').startsWith('Unsupported or invalid:'),
+      'out-of-range operand returned fake stabilizers');
+    const measured = inspect('creg c[2]; h q[0]; measure q[0] -> c[0];');
+    require(measured.includes('not sampled') && measured.includes('+XI'),
+      'terminal measurement status was not disclosed');
     outcome.textContent = 'LATTICE_REPLAY_OK';
   } catch (error) {
     outcome.textContent = 'LATTICE_REPLAY_FAILED: ' + error.message;
