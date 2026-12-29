@@ -24,6 +24,7 @@ jobs:
       - name: Build and verify public demo
         run: |
           node --check web/app.js
+          node --test tst/web-lattice.test.cjs
           mkdir _site
           cp web/index.html web/style.css web/app.js _site/
           sed -i 's|<main>|<aside style="padding:.6rem 1rem">Browser-only educational stabilizer visualizer. Native GAP engine verification and packages are available in the repository.</aside><main>|' _site/index.html
