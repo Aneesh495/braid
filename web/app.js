@@ -349,6 +349,118 @@ function renderThresholdChart() {
   `;
 }
 
+// Bounded educational OpenQASM subset. Track stabilizer generators of |0...0>
+// by conjugating with supported Clifford gates. This is not the native GAP
+// engine, a general compiler, or a measurement sampler.
+function inspectCliffordQasm(source) {
+  const reject = reason => { throw new Error(reason); };
+  if (typeof source !== 'string' || source.length > 32768) reject('input exceeds local limit');
+  const text = source.replace(/\/\/[^\r\n]*/g, '').trim();
+  if (!text.endsWith(';')) reject('statements must end with a semicolon');
+  const statements = text.slice(0, -1).split(';').map(x => x.trim());
+  if (statements.length > 512 || !/^OPENQASM\s+2\.0$/.test(statements.shift() || '')) {
+    reject('expected OPENQASM 2.0 and at most 512 statements');
+  }
+
+  let n = 0, classical = 0, terminalMeasurement = false, included = false;
+  let rows = [];
+  let gates = 0;
+  const count = raw => {
+    const value = Number(raw);
+    if (!Number.isSafeInteger(value) || value < 1 || value > 16) reject('register size must be 1-16');
+    return value;
+  };
+  const qubit = raw => {
+    const q = Number(raw);
+    if (!n || !Number.isSafeInteger(q) || q < 0 || q >= n) reject('qubit index out of range');
+    return q;
+  };
+  for (const statement of statements) {
+    let match;
+    if (statement === 'include "qelib1.inc"') {
+      if (included || n || classical) reject('include must precede declarations');
+      included = true;
+    } else if ((match = /^qreg\s+q\s*\[\s*(\d+)\s*\]$/.exec(statement))) {
+      if (n || terminalMeasurement || gates) reject('declare q only once before gates');
+      n = count(match[1]);
+      rows = Array.from({length: n}, (_, q) => {
+        const row = Array(2 * n + 1).fill(0);
+        row[n + q] = 1;
+        return row;
+      });
+    } else if ((match = /^creg\s+c\s*\[\s*(\d+)\s*\]$/.exec(statement))) {
+      if (!n || classical || gates || terminalMeasurement) reject('declare c once before gates');
+      classical = count(match[1]);
+    } else if ((match = /^measure\s+q\s*\[\s*(\d+)\s*\]\s*->\s*c\s*\[\s*(\d+)\s*\]$/.exec(statement))) {
+      qubit(match[1]);
+      const c = Number(match[2]);
+      if (!classical || !Number.isSafeInteger(c) || c < 0 || c >= classical) {
+        reject('classical index out of range');
+      }
+      terminalMeasurement = true;
+    } else if ((match = /^(h|s|x|z)\s+q\s*\[\s*(\d+)\s*\]$/.exec(statement))) {
+      if (terminalMeasurement) reject('gates after measurement are outside this subset');
+      const q = qubit(match[2]);
+      for (const row of rows) {
+        const x = row[q], z = row[n + q];
+        switch (match[1]) {
+          case 'h':
+            row[2 * n] ^= x & z;
+            row[q] = z;
+            row[n + q] = x;
+            break;
+          case 's':
+            row[2 * n] ^= x & z;
+            row[n + q] ^= x;
+            break;
+          case 'x': row[2 * n] ^= z; break;
+          case 'z': row[2 * n] ^= x; break;
+        }
+      }
+      gates++;
+    } else if ((match = /^cx\s+q\s*\[\s*(\d+)\s*\]\s*,\s*q\s*\[\s*(\d+)\s*\]$/.exec(statement))) {
+      if (terminalMeasurement) reject('gates after measurement are outside this subset');
+      const c = qubit(match[1]), t = qubit(match[2]);
+      if (c === t) reject('CNOT control and target must differ');
+      for (const row of rows) {
+        const xc = row[c], zc = row[n + c], xt = row[t], zt = row[n + t];
+        row[2 * n] ^= xc & zt & (xt ^ zc ^ 1);
+        row[t] ^= xc;
+        row[n + c] ^= zt;
+      }
+      gates++;
+    } else {
+      reject('unsupported statement: ' + statement.slice(0, 60));
+    }
+  }
+  if (!n) reject('missing qreg q declaration');
+
+  const generators = rows.map(row => {
+    let label = row[2 * n] ? '-' : '+';
+    for (let q = 0; q < n; q++) {
+      label += row[q] ? (row[n + q] ? 'Y' : 'X') : (row[n + q] ? 'Z' : 'I');
+    }
+    return label;
+  });
+  return {generators, terminalMeasurement, gates};
+}
+
+function formatCliffordInspection(source) {
+  try {
+    const result = inspectCliffordQasm(source);
+    const lines = result.generators.map((g, i) => `  g${i + 1}: ${g}`);
+    return [
+      'Pre-measurement stabilizer generators:',
+      ...lines,
+      '',
+      result.terminalMeasurement ? 'Terminal measurements not sampled.' : 'No measurement requested.',
+      'Local educational Clifford subset (H, S, X, Z, CX); not the GAP backend.'
+    ].join('\n');
+  } catch (error) {
+    return 'Unsupported or invalid: ' + error.message;
+  }
+}
+
 // Preset QASM snippets
 const QASM_PRESETS = {
   bell: `OPENQASM 2.0;
@@ -379,7 +491,7 @@ include "qelib1.inc";
 qreg q[7];
 creg c[7];
 
-// Steane [[7, 1, 3]] logical state preparation
+// Seven-qubit Clifford preparation example
 h q[0];
 h q[1];
 h q[3];
@@ -431,13 +543,6 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('btn-run-qasm').addEventListener('click', () => {
-    const code = editor.value;
-    if (code.includes('qreg q[2]')) {
-      output.textContent = 'Stabilizer Generators:\n  g1: +XX\n  g2: +ZZ\n\nCanonical Stabilizer State: Bell State |Phi+>';
-    } else if (code.includes('qreg q[3]')) {
-      output.textContent = 'Stabilizer Generators:\n  g1: +XXX\n  g2: +ZZI\n  g3: +IZZ\n\nCanonical Stabilizer State: 3-Qubit GHZ State';
-    } else {
-      output.textContent = 'Stabilizer Generators:\n  g1: +XIXIXIX\n  g2: +IXXIIXX\n  g3: +IIIXXXX\n  g4: +ZIZIZIZ\n  g5: +IZZIIZZ\n  g6: +IIIZZZZ\n\nCanonical Stabilizer State: Steane [[7, 1, 3]] Logical |0>';
-    }
+    output.textContent = formatCliffordInspection(editor.value);
   });
 });
