@@ -24,4 +24,21 @@ gap> invertible_mat := [ [ 1, 1 ], [ 0, 1 ] ];;
 gap> cnot_circuit := SynthesizeCNOTCircuit( invertible_mat );;
 gap> Length( cnot_circuit ) >= 1;
 true
+gap> IsBinarySymplecticMatrix( [ [ 3, 0 ], [ 0, 1 ] ] );
+false
+gap> IsBinarySymplecticMatrix( [ [ -1, 0 ], [ 0, 1 ] ] );
+false
+gap> IsBinarySymplecticMatrix( [ ] );
+false
+gap> IsBinarySymplecticMatrix( [ [ 1, 0 ], [ 0 ] ] );
+false
+gap> IsBinarySymplecticMatrix( [ [ 1, 0 ], [ 0, 1, 0 ] ] );
+false
+gap> IsBinarySymplecticMatrix( [ [ 1, 0 ], [ 0, true ] ] );
+false
+gap> mats := List( [0..15], v -> [ [ v mod 2, QuoInt(v,2) mod 2 ], [ QuoInt(v,4) mod 2, QuoInt(v,8) mod 2 ] ] );;
+gap> ForAll( mats, a -> IsBinarySymplecticMatrix(a) = ((a[1][1]*a[2][2]-a[1][2]*a[2][1]) mod 2 = 1) );
+true
+gap> Number( mats, IsBinarySymplecticMatrix );
+6
 gap> STOP_TEST( "test_clifford.tst", 10000 );
