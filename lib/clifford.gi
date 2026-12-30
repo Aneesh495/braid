@@ -74,8 +74,16 @@ end;
 ##
 InstallGlobalFunction( IsBinarySymplecticMatrix, function( M )
   local dim, n, omega, MT, M_omega, lhs, i, j;
+  if not IsList( M ) then
+    return false;
+  fi;
   dim := Length( M );
-  if dim mod 2 <> 0 or Length( M[1] ) <> dim then
+  if dim = 0 or dim mod 2 <> 0 or not IsDenseList( M ) then
+    return false;
+  fi;
+  if not ForAll( M, row -> IsList( row ) and IsDenseList( row )
+      and Length( row ) = dim
+      and ForAll( row, x -> IsInt( x ) and x in [ 0, 1 ] ) ) then
     return false;
   fi;
   n := QuoInt( dim, 2 );
