@@ -29,7 +29,7 @@ jobs:
           cp web/index.html web/style.css web/app.js _site/
           sed -i 's|<main>|<aside style="padding:.6rem 1rem">Browser-only educational stabilizer visualizer. Native GAP engine verification and packages are available in the repository.</aside><main>|' _site/index.html
       - run: test -s _site/index.html
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
   deploy:
